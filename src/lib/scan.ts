@@ -197,6 +197,14 @@ const CANDIDATE_PATHS = [
   ".vscode/mcp.json",
   ".claude/mcp.json",
   ".continue/config.json",
+  ".zed/settings.json",
+  ".config/zed/settings.json",
+  "opencode.json",
+  "opencode.jsonc",
+  ".roo/mcp.json",
+  ".roo/settings.json",
+  ".amazonq/mcp.json",
+  ".aws/amazonq/mcp.json",
   "claude_desktop_config.json",
 ];
 
@@ -275,7 +283,7 @@ export async function scanPastedConfig(content: string): Promise<ScanReport> {
   const specs = parseMcpConfig(content);
   const notes =
     specs.length === 0
-      ? ["No MCP servers found. Expected a JSON object with an \"mcpServers\" or \"servers\" key."]
+      ? ['No MCP servers found. Expected a JSON object with "mcpServers", "servers", "context_servers" or "mcp".']
       : [];
   return buildReport(specs, "pasted config", notes);
 }

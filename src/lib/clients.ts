@@ -28,6 +28,9 @@ export const CLIENT_META: Record<string, { label: string; blurb: string }> = {
   continue: { label: "Continue", blurb: "The Continue assistant's MCP config." },
   windsurf: { label: "Windsurf", blurb: "The Windsurf editor's MCP config." },
   zed: { label: "Zed", blurb: "The Zed editor's MCP configuration." },
+  opencode: { label: "OpenCode", blurb: "OpenCode's MCP configuration." },
+  roo: { label: "Roo Code", blurb: "Roo Code's MCP configuration." },
+  amazonq: { label: "Amazon Q", blurb: "Amazon Q's MCP configuration." },
   unknown: { label: "Unknown / other", blurb: "Configs we couldn't attribute to a known client." },
 };
 

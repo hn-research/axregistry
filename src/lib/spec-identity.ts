@@ -34,12 +34,21 @@ function stripVersion(pkg: string): string {
   return at > 0 ? pkg.slice(0, at) : pkg;
 }
 
-/** First arg that isn't an option flag, starting at index `from`. */
-function firstPositional(args: string[], from = 0): string | undefined {
+/** Only skip known options: an unknown option's operand could be a private path. */
+function firstPositional(args: string[], launcher: "npm" | "python", from = 0): string | undefined {
   for (let i = from; i < args.length; i++) {
     const tok = args[i];
     if (tok === "--") return args[i + 1];
     if (!tok.startsWith("-")) return tok;
+    if (launcher === "python" && tok === "--from") return args[i + 1];
+    if (launcher === "python" && tok.startsWith("--from=")) return tok.slice("--from=".length);
+    if (tok.includes("=")) continue;
+    if (launcher === "npm" && (tok === "-y" || tok === "--yes")) continue;
+    if (tok === (launcher === "python" ? "--directory" : "--userconfig")) {
+      i++;
+      continue;
+    }
+    return undefined;
   }
   return undefined;
 }
@@ -48,6 +57,7 @@ function firstPositional(args: string[], from = 0): string | undefined {
 const VALUED_FLAGS = new Set([
   "-e", "--env", "-v", "--volume", "-p", "--publish", "--name", "-w",
   "--workdir", "--network", "--mount", "--label", "-l", "--user", "-u",
+  "--env-file", "--cidfile",
 ]);
 
 function dockerImage(args: string[]): string | undefined {
@@ -59,10 +69,13 @@ function dockerImage(args: string[]): string | undefined {
       i += 2;
       continue;
     }
-    if (tok.startsWith("-")) {
+    if (tok === "--") return args[i + 1];
+    if (tok === "--rm" || tok === "--interactive" || tok === "--tty" ||
+        /^-[it]+$/.test(tok) || (tok.startsWith("--") && tok.includes("="))) {
       i += 1;
       continue;
     }
+    if (tok.startsWith("-")) return undefined;
     return tok; // first positional after run = image
   }
   return undefined;
@@ -79,36 +92,39 @@ export function specToCanonicalId(spec: McpSpec): CanonicalId {
 
   if (cmd === "npx" || cmd === "npm") {
     const from = cmd === "npm" && args[0] === "exec" ? 1 : 0;
-    const pkg = firstPositional(args, from);
-    if (pkg) return npmId(stripVersion(pkg));
+    const pkg = firstPositional(args, "npm", from);
+    if (pkg) {
+      const name = stripVersion(pkg);
+      // npx also accepts local paths. Never publish those as catalog names.
+      if (/^(?:@[\w.-]+\/)?[a-z0-9][\w.-]*$/i.test(name) && !/\.(?:tgz|tar(?:\.gz)?)$/i.test(name)) {
+        return npmId(name);
+      }
+    }
   }
 
-  if (cmd === "uvx") {
-    const pkg = firstPositional(args);
-    if (pkg) return pypiId(stripVersion(pkg));
-  }
-
-  if (cmd === "uv" && args[0] === "tool" && args[1] === "run") {
-    const pkg = firstPositional(args, 2);
-    if (pkg) return pypiId(stripVersion(pkg));
-  }
-
-  if (cmd === "pipx" && args[0] === "run") {
-    const pkg = firstPositional(args, 1);
-    if (pkg) return pypiId(stripVersion(pkg));
-  }
-
+  let pythonPackage: string | undefined;
+  if (cmd === "uvx") pythonPackage = firstPositional(args, "python");
+  if (cmd === "uv" && args[0] === "tool" && args[1] === "run") pythonPackage = firstPositional(args, "python", 2);
+  if (cmd === "pipx" && args[0] === "run") pythonPackage = firstPositional(args, "python", 1);
   if (cmd === "python" || cmd === "python3") {
     const mIdx = args.indexOf("-m");
     if (mIdx >= 0 && args[mIdx + 1]) {
       // top-level module → best-effort dist name
-      return pypiId(args[mIdx + 1].split(".")[0]);
+      pythonPackage = args[mIdx + 1].split(".")[0];
+    }
+  }
+  if (pythonPackage) {
+    const name = stripVersion(pythonPackage);
+    if (/^[a-z0-9][\w.-]*$/i.test(name) && !/\.(?:py|pyw|whl|zip|tar\.gz)$/i.test(name)) {
+      return pypiId(name);
     }
   }
 
   if (cmd === "docker" || cmd === "podman") {
     const image = dockerImage(args);
-    if (image) return ociId(image);
+    // Podman can also run local image layouts and archives, e.g. dir:path.
+    const local = /^(?:[./~]|[a-z]:\/|(?:dir|oci|oci-archive|docker-archive|containers-storage):)|\\/i;
+    if (image && !local.test(image)) return ociId(image);
   }
 
   return fallbackCmd(spec);
