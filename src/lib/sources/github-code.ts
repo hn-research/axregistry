@@ -50,9 +50,11 @@ export const CONFIG_QUERIES: string[] = [
   "mcpServers filename:settings.json", // VS Code user settings & embedders
   "mcpServers filename:servers.json",
   "mcpServers filename:mcp-servers.json",
-  "mcpServers filename:amazonq path:.amazonq", // Amazon Q
-  "mcpServers filename:opencode.json", // opencode
-  "mcpServers filename:zed", // Zed (context_servers shape lives in settings)
+  "mcpServers filename:mcp.json path:.amazonq", // Amazon Q
+  "mcpServers filename:mcp.json path:.aws/amazonq",
+  "mcp filename:opencode.json", // OpenCode
+  "mcp filename:opencode.jsonc",
+  "context_servers filename:settings.json path:zed", // Zed
 ];
 
 /**
